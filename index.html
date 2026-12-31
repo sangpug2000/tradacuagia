@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tiệm Trà Đá Vỉa Hè — Chibi Co-op</title>
+  <style>
+    :root {
+      --bg: #f6efe2;
+      --panel: #fffdf8;
+      --ink: #2a211b;
+      --muted: #6f5e53;
+      --accent: #2f7d57;
+      --accent-2: #d97706;
+      --line: #e4d6c3;
+      --danger: #b91c1c;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      position: sticky; top: 0; z-index: 10;
+      background: rgba(255, 253, 248, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+      padding: 10px 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .brand { font-weight: 800; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+    .pill {
+      font-size: 12px; padding: 4px 10px; border-radius: 999px;
+      background: #eef6f1; color: var(--accent); border: 1px solid #cce5d6; font-weight: 700;
+    }
+    main {
+      width: 100%; max-width: 560px; margin: 0 auto; padding: 12px;
+      display: flex; flex-direction: column; gap: 12px; flex: 1;
+    }
+    .card {
+      background: var(--panel); border: 1px solid var(--line);
+      border-radius: var(--radius); padding: 12px;
+      box-shadow: 0 2px 0 rgba(42, 33, 27, 0.05);
+    }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .scene {
+      position: relative; border-radius: 12px; overflow: hidden;
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, #9dd6f3 0%, #dff3fb 62%, #d8c3a5 62%, #c7ad8b 100%);
+      padding: 14px; min-height: 170px;
+      display: flex; flex-direction: column; justify-content: space-between;
+      transition: background 0.4s ease;
+    }
+    .scene.night { background: linear-gradient(180deg, #162238 0%, #2b3f63 62%, #3d342d 62%, #2c241e 100%); color: #fff; }
+    .scene.rain::after {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background: repeating-linear-gradient(105deg, rgba(255,255,255,0.22) 0 2px, transparent 2px 14px);
+    }
+    .tarp {
+      position: relative; z-index: 2;
+      background: #2f7d57; color: #fff; font-size: 12px; font-weight: 700;
+      padding: 6px 10px; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px;
+      width: fit-content;
+    }
+    .tarp.up { background: #b45309; }
+    .stage {
+      position: relative; z-index: 2;
+      display: flex; align-items: flex-end; justify-content: space-around; gap: 8px;
+      padding-top: 10px;
+    }
+    .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stat { background: #faf5ec; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+    .stat small { color: var(--muted); display: block; font-size: 11px; }
+    .stat strong { font-size: 15px; }
+    button {
+      border: 1px solid var(--line); background: #fff; color: var(--ink);
+      border-radius: 10px; padding: 10px 12px; font-weight: 700; font-size: 14px;
+      cursor: pointer; touch-action: manipulation;
+    }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.warn { background: var(--accent-2); color: #fff; border-color: var(--accent-2); }
+    button:active { transform: scale(0.98); }
+    input, select {
+      border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px;
+      font-size: 14px; background: #fff; color: var(--ink); width: 100%;
+    }
+    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .tab.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .log { font-size: 12px; color: var(--muted); max-height: 110px; overflow: auto; }
+    .badge { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: #fef3c7; color: #92400e; font-weight: 700; }
+    .list-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
+    .list-item:last-child { border-bottom: none; }
+    .hide { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">🍵 Trà Đá Vỉa Hè</div>
+    <div class="row">
+      <span id="authStatus" class="pill">Chưa đăng nhập</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <div id="scene" class="scene">
+        <div class="between" style="position:relative;z-index:2;">
+          <div id="tarpBadge" class="tarp">☂️ Bạt đang mở</div>
+          <span id="envLabel" class="badge">Xuân · Sáng</span>
+        </div>
+        <div class="stage">
+          <svg id="chibiSvg" width="96" height="96" viewBox="0 0 96 96" aria-label="Chibi">
+            <ellipse cx="48" cy="88" rx="22" ry="5" fill="rgba(0,0,0,0.18)"/>
+            <rect x="30" y="54" width="36" height="28" rx="12" fill="#2f7d57"/>
+            <circle cx="48" cy="36" r="21" fill="#ffe0c2"/>
+            <path d="M27 34 C28 14, 68 14, 69 34 C61 25, 35 25, 27 34 Z" fill="#3b2618"/>
+            <circle cx="40" cy="38" r="2.6" fill="#2a211b"/>
+            <circle cx="56" cy="38" r="2.6" fill="#2a211b"/>
+            <path d="M43 45 Q48 50 53 45" stroke="#2a211b" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+            <circle id="hatShape" cx="48" cy="18" r="0" fill="#d97706"/>
+          </svg>
+          <div style="text-align:right;font-size:12px;font-weight:700;">
+            <div>🪑 Ghế nhựa: <span id="seatCount">4</span></div>
+            <div>🧊 Đá cây: <span id="iceCount">20</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stat-grid" style="margin-top:10px;">
+        <div class="stat"><small>Vốn / Tiền mặt</small><strong id="cashText">0đ</strong></div>
+        <div class="stat"><small>Đã bán (phiên)</small><strong id="soldText">0 ly</strong></div>
+        <div class="stat"><small>Quỹ nhóm</small><strong id="fundText">0đ</strong></div>
+      </div>
+
+      <div class="row" style="margin-top:10px;">
+        <button class="primary" style="flex:1" onclick="serveOrders(1)">Bán 1 ly (+15k)</button>
+        <button class="warn" onclick="serveOrders(3)">Combo 3 ly</button>
+        <button onclick="toggleTarp()">Kéo/Mở bạt</button>
+      </div>
+      <div class="row" style="margin-top:8px;">
+        <button onclick="cycleEnv()">Đổi mùa/giờ</button>
+        <button onclick="toggleRain()">Đổi mưa/nắng</button>
+        <button onclick="runBackendTest()">Test Auth & Sync</button>
+      </div>
+    </section>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="closet" onclick="switchTab('closet')">Tủ đồ</button>
+      <button class="tab" data-tab="group" onclick="switchTab('group')">Nhóm 4P</button>
+      <button class="tab" data-tab="board" onclick="switchTab('board')">BXH</button>
+      <button class="tab" data-tab="log" onclick="switchTab('log')">Nhật ký</button>
+    </div>
+
+    <section id="panel-closet" class="card">
+      <div class="between" style="margin-bottom:8px;">
+        <strong>Tủ đồ Chibi</strong>
+        <button onclick="pullGacha()">Gacha (5k)</button>
+      </div>
+      <div class="row" style="margin-bottom:8px;">
+        <input id="playerNameInput" placeholder="Tên nhân vật vỉa hè..." />
+        <button onclick="saveProfileName()">Lưu</button>
+      </div>
+      <div class="row">
+        <select id="shirtSelect" onchange="applyCloset()">
+          <option value="#2f7d57">Áo xanh trà đá</option>
+          <option value="#b45309">Áo cam vỉa hè</option>
+          <option value="#1d4ed8">Áo xanh sinh viên</option>
+          <option value="#be123c">Áo đỏ lễ hội</option>
+        </select>
+        <select id="hatSelect" onchange="applyCloset()">
+          <option value="0">Không nón</option>
+          <option value="8">Nón lá mini</option>
+          <option value="12">Mũ lưỡi trai</option>
+        </select>
+      </div>
+    </section>
+
+    <section id="panel-group" class="card hide">
+      <strong>Nhóm Co-op (tối đa 4 người)</strong>
+      <div class="row" style="margin-top:8px;">
+        <input id="groupIdInput" placeholder="Dán Group UUID để tham gia / dùng Quỹ chung..." />
+        <button class="primary" onclick="setActiveGroup()">Dùng nhóm</button>
+      </div>
+      <div id="groupInfo" class="log" style="margin-top:8px;">Đang ở chế độ Solo.</div>
+    </section>
+
+    <section id="panel-board" class="card hide">
+      <div class="between" style="margin-bottom:8px;">
+        <strong>Bảng xếp hạng tuần</strong>
+        <div class="row">
+          <button onclick="loadBoard('solo')">Solo</button>
+          <button onclick="loadBoard('group')">Nhóm</button>
+        </div>
+      </div>
+      <div id="boardList"><div class="log">Bấm Solo hoặc Nhóm để tải BXH.</div></div>
+    </section>
+
+    <section id="panel-log" class="card hide">
+      <strong>Nhật ký hệ thống</strong>
+      <div id="logBox" class="log" style="margin-top:6px;"></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+    const SUPABASE_URL = 'https://rkcalntasjzddzhifdtl.supabase.co';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_vdABS-QwZHREKSWLntvjWg_DCKRzEJi';
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+    const state = {
+      cash: 0,
+      sold: 0,
+      fund: 0,
+      rain: false,
+      tarpUp: false,
+      seasonIdx: 0,
+      timeIdx: 0,
+      groupId: null,
+      name: 'Chủ tiệm',
+      shirt: '#2f7d57',
+      hat: 0,
+    };
+
+    const seasons = ['Xuân', 'Hạ', 'Thu', 'Đông'];
+    const times = ['Sáng', 'Trưa', 'Chiều', 'Đêm'];
+
+    function logMsg(msg) {
+      const box = document.getElementById('logBox');
+      const time = new Date().toLocaleTimeString('vi-VN', { hour12: false });
+      box.innerHTML = `<div>[${time}] ${msg}</div>` + box.innerHTML;
+    }
+
+    function render() {
+      document.getElementById('cashText').textContent = `${state.cash.toLocaleString('vi-VN')}đ`;
+      document.getElementById('soldText').textContent = `${state.sold} ly`;
+      document.getElementById('fundText').textContent = `${state.fund.toLocaleString('vi-VN')}đ`;
+      document.getElementById('envLabel').textContent = `${seasons[state.seasonIdx]} · ${times[state.timeIdx]}`;
+
+      const scene = document.getElementById('scene');
+      scene.classList.toggle('night', times[state.timeIdx] === 'Đêm');
+      scene.classList.toggle('rain', state.rain);
+
+      const tarp = document.getElementById('tarpBadge');
+      tarp.textContent = state.tarpUp ? '☂️ Bạt đã kéo (chống mưa)' : '☂️ Bạt đang mở';
+      tarp.classList.toggle('up', state.tarpUp);
+
+      document.querySelector('#chibiSvg rect').setAttribute('fill', state.shirt);
+      document.getElementById('hatShape').setAttribute('r', String(state.hat));
+      document.getElementById('groupInfo').textContent = state.groupId
+        ? `Đang gắn Group ID: ${state.groupId}`
+        : 'Đang ở chế độ Solo.';
+    }
+
+    async function ensureAnonAuth() {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        const { error } = await supabase.auth.signInAnonymously();
+        if (error) {
+          document.getElementById('authStatus').textContent = 'Lỗi Auth';
+          logMsg('Auth lỗi: ' + error.message);
+          return null;
+        }
+      }
+      const { data } = await supabase.auth.getUser();
+      const uid = data?.user?.id || null;
+      if (uid) {
+        document.getElementById('authStatus').textContent = 'Anon OK';
+      }
+      return uid;
+    }
+
+    async function submitSale(mode, groupId, ordersCount) {
+      const uid = await ensureAnonAuth();
+      if (!uid) return { ok: false, reason: 'NO_AUTH' };
+
+      const nonce = `${Date.now()}-${crypto.randomUUID()}`;
+      const { data, error } = await supabase.rpc('submit_sale_tick', {
+        p_mode: mode,
+        p_group_id: groupId,
+        p_orders_count: ordersCount,
+        p_nonce: nonce,
+      });
+
+      if (error) {
+        logMsg('RPC lỗi: ' + error.message);
+        return { ok: false, error: error.message };
+      }
+      return data;
+    }
+
+    async function fetchLeaderboard(mode = 'solo') {
+      const { data, error } = await supabase
+        .from('weekly_scores')
+        .select('mode, week_key, owner_id, contributor_id, score, badge_rank, badge_expires_at')
+        .eq('mode', mode)
+        .order('score', { ascending: false })
+        .limit(15);
+
+      if (error) {
+        logMsg('Lỗi tải BXH: ' + error.message);
+        return [];
+      }
+      return data || [];
+    }
+
+    window.GameBackend = { supabase, ensureAnonAuth, submitSale, fetchLeaderboard };
+
+    window.switchTab = (tab) => {
+      document.querySelectorAll('.tab').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
+      ['closet', 'group', 'board', 'log'].forEach(k => {
+        document.getElementById('panel-' + k).classList.toggle('hide', k !== tab);
+      });
+    };
+
+    window.toggleTarp = () => { state.tarpUp = !state.tarpUp; render(); };
+    window.toggleRain = () => { state.rain = !state.rain; render(); };
+    window.cycleEnv = () => {
+      state.timeIdx = (state.timeIdx + 1) % times.length;
+      if (state.timeIdx === 0) state.seasonIdx = (state.seasonIdx + 1) % seasons.length;
+      render();
+    };
+
+    window.applyCloset = () => {
+      state.shirt = document.getElementById('shirtSelect').value;
+      state.hat = Number(document.getElementById('hatSelect').value || 0);
+      render();
+    };
+
+    window.saveProfileName = async () => {
+      const val = document.getElementById('playerNameInput').value.trim();
+      if (!val) return;
+      state.name = val;
+      const uid = await ensureAnonAuth();
+      if (uid) {
+        const { error } = await supabase.from('profiles').upsert({ user_id: uid, display_name: val });
+        logMsg(error ? 'Lưu tên lỗi: ' + error.message : 'Đã lưu tên: ' + val);
+      }
+    };
+
+    window.pullGacha = () => {
+      if (state.cash < 5000) { logMsg('Cần 5.000đ để quay Gacha.'); return; }
+      state.cash -= 5000;
+      const hats = [0, 8, 12];
+      state.hat = hats[Math.floor(Math.random() * hats.length)];
+      document.getElementById('hatSelect').value = String(state.hat);
+      logMsg('Gacha ra nón size ' + state.hat);
+      render();
+    };
+
+    window.setActiveGroup = () => {
+      const raw = document.getElementById('groupIdInput').value.trim();
+      state.groupId = raw || null;
+      render();
+      logMsg(state.groupId ? 'Đã chuyển sang nhóm: ' + state.groupId : 'Đã về Solo.');
+    };
+
+    window.serveOrders = async (count) => {
+      if (state.rain && !state.tarpUp) {
+        logMsg('Trời mưa chưa kéo bạt, khách khó ngồi!');
+        return;
+      }
+      const mode = state.groupId ? 'group' : 'solo';
+      const res = await submitSale(mode, state.groupId, count);
+      if (res?.ok) {
+        const added = Number(res.added || count * 15000);
+        state.sold += count;
+        state.cash += added;
+        if (mode === 'group') state.fund += added;
+        logMsg(`Bán ${count} ly (${mode}) +${added.toLocaleString('vi-VN')}đ [${res.week_key}]`);
+      } else {
+        state.sold += count;
+        state.cash += count * 15000;
+        logMsg(`Offline/chưa sync RPC: cộng tạm ${count} ly.`);
+      }
+      render();
+    };
+
+    window.loadBoard = async (mode) => {
+      const rows = await fetchLeaderboard(mode);
+      const wrap = document.getElementById('boardList');
+      if (!rows.length) {
+        wrap.innerHTML = '<div class="log">Chưa có dữ liệu BXH.</div>';
+        return;
+      }
+      wrap.innerHTML = rows.map((r, i) => `
+        <div class="list-item">
+          <span>#${i + 1} · ${String(r.owner_id).slice(0, 8)} (${r.week_key})</span>
+          <strong>${Number(r.score).toLocaleString('vi-VN')}đ</strong>
+        </div>
+      `).join('');
+    };
+
+    window.runBackendTest = async () => {
+      const uid = await ensureAnonAuth();
+      logMsg(uid ? 'Auth OK: ' + uid : 'Auth thất bại');
+    };
+
+    render();
+    ensureAnonAuth();
+  </script>
+</body>
+</html>
